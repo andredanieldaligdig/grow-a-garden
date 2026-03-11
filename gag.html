@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌱 Grow a Garden</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --soil: #8B5E3C;
+    --soil-light: #A67C52;
+    --grass: #4CAF50;
+    --grass-dark: #2E7D32;
+    --sky: #87CEEB;
+    --sun: #FFD700;
+    --panel: rgba(255,255,255,0.92);
+    --panel-border: rgba(0,0,0,0.08);
+    --coin: #FFB300;
+    --gem: #AB47BC;
+    --shadow: 0 4px 24px rgba(0,0,0,0.12);
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: linear-gradient(180deg, #87CEEB 0%, #b0e0a8 60%, #7cb87a 100%);
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+  }
+
+  /* ── SKY LAYER ── */
+  #sky {
+    position: fixed; top: 0; left: 0; right: 0; height: 220px;
+    background: linear-gradient(180deg, #4fc3f7 0%, #b3e5fc 60%, #e1f5fe 100%);
+    z-index: 0; overflow: hidden;
+  }
+  .cloud {
+    position: absolute; background: white; border-radius: 50px;
+    opacity: 0.85; animation: cloudMove linear infinite;
+  }
+  .cloud::before, .cloud::after {
+    content:''; position:absolute; background:white; border-radius:50%;
+  }
+  @keyframes cloudMove { from { transform: translateX(-200px); } to { transform: translateX(110vw); } }
+
+  /* ── WEATHER OVERLAY ── */
+  #rainContainer {
+    position: fixed; top:0; left:0; right:0; bottom:0;
+    pointer-events: none; z-index: 5; overflow: hidden; display:none;
+  }
+  .raindrop {
+    position: absolute; width: 2px; background: linear-gradient(180deg, transparent, #74b9ff);
+    border-radius: 2px; animation: fall linear infinite;
+    top: -60px;
+  }
+  @keyframes fall { to { transform: translateY(110vh) translateX(-30px); opacity: 0; } }
+
+  #sunRays {
+    position: fixed; top: 20px; right: 40px; z-index: 2;
+    width: 80px; height: 80px;
+    background: radial-gradient(circle, #FFD700 40%, transparent 70%);
+    border-radius: 50%; box-shadow: 0 0 40px 20px rgba(255,215,0,0.3);
+    animation: pulse 3s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.1);opacity:0.85} }
+
+  /* ── LAYOUT ── */
+  #app {
+    position: relative; z-index: 10;
+    max-width: 1100px; margin: 0 auto; padding: 8px 12px 80px;
+  }
+
+  /* ── HEADER ── */
+  #header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 18px; background: var(--panel);
+    border-radius: 20px; margin-bottom: 10px;
+    box-shadow: var(--shadow); border: 1.5px solid var(--panel-border);
+    flex-wrap: wrap; gap: 8px;
+  }
+  #header h1 {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.7rem; color: #2e7d32;
+    text-shadow: 2px 2px 0 rgba(0,0,0,0.08);
+  }
+  .stat-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: linear-gradient(135deg, #fff9c4, #fff3cd);
+    border: 1.5px solid #FFD700; border-radius: 20px;
+    padding: 5px 14px; font-weight: 800; font-size: 1rem; color: #5d4037;
+  }
+  .stat-pill.gems { background: linear-gradient(135deg, #f3e5f5, #e1bee7); border-color: #AB47BC; color: #4a148c; }
+  #weatherBadge {
+    padding: 5px 14px; border-radius: 20px; font-weight: 700; font-size: 0.95rem;
+    background: #e3f2fd; border: 1.5px solid #90caf9; color: #1565c0;
+    cursor: pointer; transition: all 0.2s;
+  }
+  #weatherBadge:hover { transform: scale(1.05); }
+  #dayBadge {
+    padding: 5px 14px; border-radius: 20px; font-weight: 700; font-size: 0.95rem;
+    background: #e8f5e9; border: 1.5px solid #a5d6a7; color: #1b5e20;
+  }
+
+  /* ── TABS ── */
+  #tabs {
+    display: flex; gap: 6px; margin-bottom: 10px;
+  }
+  .tab {
+    flex: 1; padding: 10px; border-radius: 14px; border: 2px solid transparent;
+    background: rgba(255,255,255,0.6); font-family: 'Fredoka One', cursive;
+    font-size: 1rem; cursor: pointer; transition: all 0.18s; text-align: center;
+    color: #555;
+  }
+  .tab:hover { background: rgba(255,255,255,0.9); transform: translateY(-2px); }
+  .tab.active {
+    background: white; border-color: #4CAF50; color: #2e7d32;
+    box-shadow: 0 4px 12px rgba(76,175,80,0.25); transform: translateY(-2px);
+  }
+
+  /* ── PANELS ── */
+  .panel {
+    background: var(--panel); border-radius: var(--radius);
+    box-shadow: var(--shadow); border: 1.5px solid var(--panel-border);
+    padding: 16px; display: none;
+  }
+  .panel.active { display: block; }
+
+  /* ── GARDEN GRID ── */
+  #gardenGrid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px; margin-bottom: 12px;
+  }
+  .plot {
+    aspect-ratio: 1; border-radius: 12px; cursor: pointer;
+    position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #8B5E3C 0%, #6d4c2a 100%);
+    border: 2.5px solid #5d4037;
+    transition: transform 0.15s, box-shadow 0.15s;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding-bottom: 4px;
+  }
+  .plot:hover { transform: scale(1.04); box-shadow: 0 6px 20px rgba(0,0,0,0.2); }
+  .plot.empty { background: linear-gradient(135deg, #8B5E3C 0%, #795548 100%); }
+  .plot.watered { background: linear-gradient(135deg, #5D4037 0%, #4E342E 100%); border-color: #4a148c30; }
+  .plot.watered::after {
+    content:''; position:absolute; inset:0;
+    background: linear-gradient(135deg, rgba(74,144,226,0.15), transparent);
+  }
+  .plot.locked {
+    background: linear-gradient(135deg, #9e9e9e, #757575);
+    border-color: #616161; cursor: not-allowed; opacity: 0.7;
+  }
+  .plot-emoji {
+    font-size: 2rem; line-height: 1; z-index: 2;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+    transition: transform 0.3s;
+  }
+  .plot:hover .plot-emoji { transform: scale(1.15) translateY(-2px); }
+  .plot-label {
+    font-size: 0.55rem; font-weight: 800; color: rgba(255,255,255,0.9);
+    text-shadow: 0 1px 3px rgba(0,0,0,0.6); z-index: 2; text-align: center;
+    line-height: 1.1;
+  }
+  .plot-progress {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 4px;
+    background: rgba(0,0,0,0.3); z-index: 3;
+  }
+  .plot-progress-fill {
+    height: 100%; background: linear-gradient(90deg, #66bb6a, #ffee58);
+    transition: width 0.5s ease; border-radius: 0 0 10px 10px;
+  }
+  .plot-lock-icon {
+    font-size: 1.5rem; color: rgba(255,255,255,0.7);
+  }
+  .plot-badge {
+    position: absolute; top: 3px; right: 3px;
+    background: #FF6F00; color: white; border-radius: 8px;
+    font-size: 0.5rem; font-weight: 800; padding: 1px 4px; z-index: 4;
+  }
+  .water-drop {
+    position: absolute; top: 3px; left: 3px; font-size: 0.8rem; z-index: 4;
+  }
+
+  /* ── TOOLS BAR ── */
+  #toolsBar {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px;
+  }
+  .tool-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 14px; border-radius: 12px; border: 2px solid transparent;
+    font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 0.9rem;
+    cursor: pointer; transition: all 0.18s; background: white;
+  }
+  .tool-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+  .tool-btn.active { border-color: #4CAF50; background: #e8f5e9; color: #2e7d32; }
+  .tool-btn.water { border-color: #29b6f6; color: #0288d1; }
+  .tool-btn.water.active { background: #e1f5fe; border-color: #0288d1; }
+  .tool-btn.fertilize { border-color: #ff9800; color: #e65100; }
+  .tool-btn.fertilize.active { background: #fff3e0; border-color: #ff9800; }
+  .tool-btn.harvest { border-color: #66bb6a; color: #2e7d32; }
+  .tool-btn.harvest.active { background: #e8f5e9; border-color: #43a047; }
+  .tool-btn.remove { border-color: #ef5350; color: #c62828; }
+  .tool-btn.remove.active { background: #ffebee; border-color: #e53935; }
+  #toolInfo {
+    margin-left: auto; font-size: 0.82rem; color: #777; font-weight: 600;
+    background: #f5f5f5; padding: 6px 12px; border-radius: 10px;
+  }
+
+  /* ── SEED PICKER ── */
+  #seedPicker {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    gap: 6px; max-height: 160px; overflow-y: auto; padding: 4px;
+  }
+  .seed-card {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 8px 4px; border-radius: 10px; border: 2px solid #e0e0e0;
+    background: white; cursor: pointer; transition: all 0.18s; position: relative;
+  }
+  .seed-card:hover { border-color: #4CAF50; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+  .seed-card.selected { border-color: #4CAF50; background: #e8f5e9; }
+  .seed-card.no-stock { opacity: 0.5; cursor: not-allowed; }
+  .seed-card .seed-emoji { font-size: 1.5rem; margin-bottom: 2px; }
+  .seed-card .seed-name { font-size: 0.6rem; font-weight: 800; color: #333; text-align: center; }
+  .seed-card .seed-cost { font-size: 0.58rem; color: #ff8f00; font-weight: 700; }
+  .seed-stock {
+    position: absolute; top: 2px; right: 3px;
+    font-size: 0.5rem; background: #f5f5f5; border-radius: 6px;
+    padding: 1px 3px; font-weight: 800; color: #555;
+  }
+  .rarity-dot {
+    width: 7px; height: 7px; border-radius: 50%; margin-top: 2px;
+  }
+
+  /* ── SHOP ── */
+  #shopGrid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 10px;
+  }
+  .shop-item {
+    background: white; border-radius: 14px; padding: 14px 10px;
+    border: 2px solid #e0e0e0; cursor: pointer; transition: all 0.18s;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    position: relative;
+  }
+  .shop-item:hover { border-color: #4CAF50; transform: translateY(-3px); box-shadow: 0 6px 16px rgba(0,0,0,0.1); }
+  .shop-item .item-emoji { font-size: 2rem; }
+  .shop-item .item-name { font-weight: 800; font-size: 0.82rem; color: #333; text-align: center; }
+  .shop-item .item-desc { font-size: 0.65rem; color: #888; text-align: center; line-height: 1.3; }
+  .shop-item .item-price {
+    display: flex; align-items: center; gap: 4px;
+    background: #fff9c4; border: 1.5px solid #FFD700; border-radius: 10px;
+    padding: 3px 10px; font-weight: 800; font-size: 0.82rem; color: #5d4037;
+  }
+  .shop-item .item-price.gem-price { background: #f3e5f5; border-color: #AB47BC; color: #4a148c; }
+  .shop-badge {
+    position: absolute; top: -6px; right: -6px;
+    background: #e53935; color: white; border-radius: 10px;
+    font-size: 0.58rem; font-weight: 800; padding: 2px 6px;
+  }
+  .shop-section-title {
+    font-family: 'Fredoka One', cursive; font-size: 1.1rem; color: #2e7d32;
+    margin: 14px 0 8px; display: flex; align-items: center; gap: 8px;
+  }
+  .shop-section-title::after {
+    content:''; flex:1; height:2px; background: linear-gradient(90deg, #4CAF50, transparent);
+    border-radius: 2px;
+  }
+
+  /* ── INVENTORY / BARN ── */
+  #barnGrid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(100px,1fr)); gap: 10px;
+  }
+  .barn-item {
+    background: white; border-radius: 12px; padding: 12px 8px;
+    border: 2px solid #e0e0e0; display: flex; flex-direction: column;
+    align-items: center; gap: 5px; position: relative; cursor: pointer;
+    transition: all 0.18s;
+  }
+  .barn-item:hover { border-color: #FF8F00; transform: translateY(-2px); }
+  .barn-item .item-emoji { font-size: 1.8rem; }
+  .barn-item .item-name { font-size: 0.68rem; font-weight: 800; color: #333; text-align: center; }
+  .barn-item .item-qty { font-size: 0.62rem; color: #888; font-weight: 700; }
+  .barn-item .item-val { font-size: 0.6rem; color: #FF8F00; font-weight: 800; }
+  .sell-btn {
+    background: linear-gradient(135deg, #66BB6A, #43A047);
+    color: white; border: none; border-radius: 8px;
+    padding: 3px 8px; font-size: 0.58rem; font-weight: 800;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .sell-btn:hover { transform: scale(1.05); }
+  .sell-all-btn {
+    background: linear-gradient(135deg, #FFB300, #F57C00);
+    color: white; border: none; border-radius: 10px;
+    padding: 8px 20px; font-weight: 800; font-size: 0.9rem;
+    cursor: pointer; transition: all 0.18s; margin-bottom: 12px;
+  }
+  .sell-all-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+
+  /* ── STATS PANEL ── */
+  .stat-card {
+    background: white; border-radius: 12px; padding: 14px;
+    border: 1.5px solid #e0e0e0;
+  }
+  .stat-card h3 { font-family: 'Fredoka One', cursive; color: #2e7d32; margin-bottom: 8px; }
+  .stat-row { display: flex; justify-content: space-between; padding: 4px 0;
+    border-bottom: 1px solid #f5f5f5; font-size: 0.85rem; }
+  .stat-row:last-child { border-bottom: none; }
+
+  /* ── NOTIFICATIONS ── */
+  #notifContainer {
+    position: fixed; bottom: 20px; right: 20px; z-index: 1000;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  .notif {
+    background: white; border-radius: 12px; padding: 10px 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15); border-left: 4px solid #4CAF50;
+    font-weight: 700; font-size: 0.88rem; color: #333;
+    animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+    pointer-events: none; max-width: 240px;
+  }
+  .notif.coin { border-color: #FFB300; }
+  .notif.error { border-color: #e53935; }
+  .notif.special { border-color: #AB47BC; }
+  @keyframes slideIn { from { transform: translateX(60px); opacity:0; } to { transform: translateX(0); opacity:1; } }
+  @keyframes fadeOut { to { opacity:0; transform: translateX(20px); } }
+
+  /* ── MODAL ── */
+  #modalOverlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    z-index: 500; display: none; align-items: center; justify-content: center;
+  }
+  #modalOverlay.open { display: flex; }
+  #modal {
+    background: white; border-radius: 20px; padding: 28px;
+    max-width: 360px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: popIn 0.25s ease;
+  }
+  @keyframes popIn { from { transform: scale(0.8); opacity:0; } to { transform: scale(1); opacity:1; } }
+  #modal h2 { font-family: 'Fredoka One', cursive; color: #2e7d32; margin-bottom: 10px; font-size: 1.4rem; }
+  #modal p { font-size: 0.88rem; color: #555; line-height: 1.6; margin-bottom: 14px; }
+  .modal-btns { display: flex; gap: 10px; }
+  .modal-btn {
+    flex: 1; padding: 10px; border-radius: 12px; border: none;
+    font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 0.9rem;
+    cursor: pointer; transition: all 0.18s;
+  }
+  .modal-btn.confirm { background: #4CAF50; color: white; }
+  .modal-btn.cancel { background: #f5f5f5; color: #555; }
+  .modal-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+
+  /* ── HARVEST ANIMATION ── */
+  .harvest-pop {
+    position: fixed; pointer-events: none; z-index: 200;
+    font-size: 1.5rem; font-weight: 800; color: #FFB300;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    animation: harvestPop 1.2s ease forwards;
+  }
+  @keyframes harvestPop {
+    0% { transform: translateY(0) scale(0.5); opacity: 1; }
+    60% { transform: translateY(-50px) scale(1.1); opacity: 1; }
+    100% { transform: translateY(-80px) scale(1); opacity: 0; }
+  }
+
+  /* ── MUTATION BADGE ── */
+  .mutation-badge {
+    position: absolute; top: 2px; left: 2px;
+    background: linear-gradient(135deg, #AB47BC, #7B1FA2);
+    color: white; border-radius: 8px; font-size: 0.48rem; font-weight: 800;
+    padding: 1px 4px; z-index: 4;
+  }
+
+  /* ── PROGRESS BAR (XP) ── */
+  #xpBar {
+    background: #e8f5e9; border-radius: 20px; height: 12px;
+    overflow: hidden; flex: 1;
+  }
+  #xpFill {
+    height: 100%; border-radius: 20px;
+    background: linear-gradient(90deg, #66BB6A, #33691E);
+    transition: width 0.5s ease;
+  }
+  #levelDisplay {
+    font-family: 'Fredoka One', cursive; color: #2e7d32; font-size: 1rem;
+    white-space: nowrap;
+  }
+  #xpRow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 500px) {
+    #gardenGrid { grid-template-columns: repeat(4, 1fr); }
+    #header h1 { font-size: 1.3rem; }
+    .plot-emoji { font-size: 1.5rem; }
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: #f0f0f0; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb { background: #aaa; border-radius: 3px; }
+
+  /* ── BOTTOM NAV (mobile feel) ── */
+  #bottomBar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(255,255,255,0.96); border-top: 1.5px solid #e0e0e0;
+    display: flex; z-index: 100; box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
+  }
+  .bottom-tab {
+    flex: 1; padding: 10px 4px 8px; text-align: center;
+    cursor: pointer; transition: all 0.15s; font-size: 0.65rem;
+    font-weight: 800; color: #888; border-top: 2.5px solid transparent;
+  }
+  .bottom-tab .b-icon { font-size: 1.3rem; display: block; margin-bottom: 1px; }
+  .bottom-tab.active { color: #2e7d32; border-top-color: #4CAF50; }
+  .bottom-tab:hover { color: #4CAF50; }
+
+  /* ── FERTILIZER BOOST ANIM ── */
+  @keyframes growPulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.25); }
+    100% { transform: scale(1); }
+  }
+  .plot.boosted .plot-emoji { animation: growPulse 0.5s ease; }
+
+  .empty-barn { text-align:center; padding:30px; color:#aaa; font-size:0.9rem; font-weight:700; }
+  .section-label { font-family:'Fredoka One',cursive; color:#555; font-size:0.85rem; margin-bottom:8px; }
+
+  /* Rarity colors */
+  .r-common { background: #9e9e9e; }
+  .r-uncommon { background: #4CAF50; }
+  .r-rare { background: #2196F3; }
+  .r-epic { background: #9C27B0; }
+  .r-legendary { background: #FF8F00; }
+</style>
+</head>
+<body>
+
+<!-- Sky -->
+<div id="sky"></div>
+<div id="sunRays"></div>
+<div id="rainContainer"></div>
+
+<!-- App -->
+<div id="app">
+  <div id="header">
+    <h1>🌱 Grow a Garden</h1>
+    <div id="xpRow" style="flex:1;min-width:140px;margin:0 10px;">
+      <span id="levelDisplay">Lv.1</span>
+      <div id="xpBar"><div id="xpFill" style="width:0%"></div></div>
+    </div>
+    <div class="stat-pill">🪙 <span id="coinDisplay">50</span></div>
+    <div class="stat-pill gems">💎 <span id="gemDisplay">5</span></div>
+    <div id="weatherBadge" onclick="cycleWeather()">☀️ Sunny</div>
+    <div id="dayBadge">Day <span id="dayNum">1</span></div>
+  </div>
+
+  <div id="tabs">
+    <button class="tab active" onclick="switchTab('garden')">🌿 Garden</button>
+    <button class="tab" onclick="switchTab('shop')">🏪 Shop</button>
+    <button class="tab" onclick="switchTab('barn')">🌾 Barn</button>
+    <button class="tab" onclick="switchTab('stats')">📊 Stats</button>
+  </div>
+
+  <!-- GARDEN TAB -->
+  <div class="panel active" id="tab-garden">
+    <div id="toolsBar">
+      <button class="tool-btn active" id="tool-plant" onclick="setTool('plant')">🌱 Plant</button>
+      <button class="tool-btn water" id="tool-water" onclick="setTool('water')">💧 Water</button>
+      <button class="tool-btn fertilize" id="tool-fertilize" onclick="setTool('fertilize')">🧪 Fertilize</button>
+      <button class="tool-btn harvest" id="tool-harvest" onclick="setTool('harvest')">✂️ Harvest</button>
+      <button class="tool-btn remove" id="tool-remove" onclick="setTool('remove')">🗑️ Remove</button>
+      <span id="toolInfo">Select a plot to plant</span>
+    </div>
+
+    <div class="section-label">🌱 Select Seed:</div>
+    <div id="seedPicker"></div>
+    <br>
+    <div id="gardenGrid"></div>
+  </div>
+
+  <!-- SHOP TAB -->
+  <div class="panel" id="tab-shop">
+    <div id="shopGrid"></div>
+  </div>
+
+  <!-- BARN TAB -->
+  <div class="panel" id="tab-barn">
+    <button class="sell-all-btn" onclick="sellAll()">💰 Sell All Crops</button>
+    <div id="barnGrid"></div>
+  </div>
+
+  <!-- STATS TAB -->
+  <div class="panel" id="tab-stats">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="stat-card">
+        <h3>🏆 Progress</h3>
+        <div class="stat-row"><span>Level</span><b id="s-level">1</b></div>
+        <div class="stat-row"><span>Day</span><b id="s-day">1</b></div>
+        <div class="stat-row"><span>Total Harvests</span><b id="s-harvests">0</b></div>
+        <div class="stat-row"><span>Total Earned</span><b id="s-earned">0 🪙</b></div>
+        <div class="stat-row"><span>Mutations Found</span><b id="s-mutations">0</b></div>
+      </div>
+      <div class="stat-card">
+        <h3>🌻 Crops Planted</h3>
+        <div id="cropStats"></div>
+      </div>
+      <div class="stat-card">
+        <h3>🌤️ Garden Info</h3>
+        <div class="stat-row"><span>Plots Owned</span><b id="s-plots">9</b></div>
+        <div class="stat-row"><span>Active Plants</span><b id="s-plants">0</b></div>
+        <div class="stat-row"><span>Water Level</span><b id="s-water">Normal</b></div>
+        <div class="stat-row"><span>Weather</span><b id="s-weather">Sunny</b></div>
+      </div>
+      <div class="stat-card">
+        <h3>💡 Tips</h3>
+        <div style="font-size:0.78rem;color:#666;line-height:1.8;" id="tipsList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Notifications -->
+<div id="notifContainer"></div>
+
+<!-- Modal -->
+<div id="modalOverlay">
+  <div id="modal">
+    <h2 id="modalTitle">Confirm</h2>
+    <p id="modalBody"></p>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-btn confirm" id="modalConfirm">OK</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+//  DATA DEFINITIONS
+// ════════════════════════════════════════════
+
+const SEEDS = [
+  { id:'carrot',   name:'Carrot',    emoji:'🥕', growTime:15,  sellVal:8,   buyCost:3,   rarity:'common',    xp:5,   desc:'Quick & reliable' },
+  { id:'tomato',   name:'Tomato',    emoji:'🍅', growTime:25,  sellVal:15,  buyCost:6,   rarity:'common',    xp:8,   desc:'Classic favorite' },
+  { id:'corn',     name:'Corn',      emoji:'🌽', growTime:35,  sellVal:22,  buyCost:10,  rarity:'common',    xp:12,  desc:'Tall & golden' },
+  { id:'potato',   name:'Potato',    emoji:'🥔', growTime:20,  sellVal:12,  buyCost:5,   rarity:'common',    xp:7,   desc:'Hearty vegetable' },
+  { id:'pumpkin',  name:'Pumpkin',   emoji:'🎃', growTime:50,  sellVal:40,  buyCost:18,  rarity:'uncommon',  xp:20,  desc:'Big & orange' },
+  { id:'pepper',   name:'Pepper',    emoji:'🌶️', growTime:30,  sellVal:28,  buyCost:12,  rarity:'uncommon',  xp:15,  desc:'Spicy reward' },
+  { id:'eggplant', name:'Eggplant',  emoji:'🍆', growTime:40,  sellVal:35,  buyCost:16,  rarity:'uncommon',  xp:18,  desc:'Deep purple' },
+  { id:'blueberry',name:'Blueberry', emoji:'🫐', growTime:60,  sellVal:55,  buyCost:25,  rarity:'rare',      xp:28,  desc:'Sweet clusters' },
+  { id:'mango',    name:'Mango',     emoji:'🥭', growTime:80,  sellVal:75,  buyCost:35,  rarity:'rare',      xp:38,  desc:'Tropical treat' },
+  { id:'grape',    name:'Grape',     emoji:'🍇', growTime:70,  sellVal:65,  buyCost:30,  rarity:'rare',      xp:32,  desc:'Juicy bunches' },
+  { id:'rose',     name:'Rose',      emoji:'🌹', growTime:45,  sellVal:50,  buyCost:22,  rarity:'rare',      xp:25,  desc:'Fragrant petals' },
+  { id:'mushroom', name:'Mushroom',  emoji:'🍄', growTime:55,  sellVal:60,  buyCost:28,  rarity:'rare',      xp:30,  desc:'Forest fungi' },
+  { id:'watermelon',name:'Watermelon',emoji:'🍉',growTime:90,  sellVal:100, buyCost:45,  rarity:'epic',      xp:50,  desc:'Summer giant' },
+  { id:'strawberry',name:'Strawberry',emoji:'🍓',growTime:85,  sellVal:90,  buyCost:40,  rarity:'epic',      xp:45,  desc:'Ruby red' },
+  { id:'dragon',   name:'Dragonfruit',emoji:'🐉',growTime:120, sellVal:180, buyCost:80,  rarity:'legendary', xp:90,  desc:'Mythical fruit' },
+  { id:'rainbow',  name:'Rainbow Rose',emoji:'🌈',growTime:150,sellVal:250, buyCost:0,   rarity:'legendary', xp:120, desc:'Ultra rare mutation', gemCost:3 },
+];
+
+const SEED_MAP = {};
+SEEDS.forEach(s => SEED_MAP[s.id] = s);
+
+const SHOP_ITEMS = [
+  { id:'plot5x5',   name:'5 New Plots',  emoji:'🟫', desc:'Expand your garden',    cost:60,  type:'plot',   count:5 },
+  { id:'plot3',     name:'3 New Plots',  emoji:'🪴', desc:'Small expansion',       cost:30,  type:'plot',   count:3 },
+  { id:'watering',  name:'Watering Can', emoji:'🪣', desc:'Water 3 plots at once',  cost:45,  type:'upgrade',key:'wateringCan' },
+  { id:'fertilizer',name:'Fertilizer Bag',emoji:'🧪',desc:'50% faster growth (10 uses)',cost:35,type:'item',   key:'fertilizer',  count:10 },
+  { id:'pesticide', name:'Pesticide',    emoji:'🐛', desc:'Prevent pest damage (5 uses)',cost:25,type:'item', key:'pesticide',   count:5 },
+  { id:'rainmaker', name:'Rain Machine', emoji:'🌧️', desc:'Water ALL plots instantly',cost:80,type:'item',   key:'rainmaker',   count:1 },
+  { id:'magnet',    name:'Auto-Harvester',emoji:'🤖',desc:'Auto-harvest when ready',cost:120, type:'upgrade',key:'autoHarvest', gemCost:2 },
+  { id:'greenhouse',name:'Greenhouse',   emoji:'🏡', desc:'+30% growth speed forever',cost:200,type:'upgrade',key:'greenhouse' },
+  { id:'goldencan', name:'Golden Can',   emoji:'🏆', desc:'Water = +25% sell value',  cost:0, gemCost:4, type:'upgrade',key:'goldenCan' },
+];
+
+const MUTATIONS = [
+  { id:'giant',    name:'Giant',   emoji:'⬆️', chance:0.08, valueMulti:2.5,   desc:'Enormous size!' },
+  { id:'golden',   name:'Golden',  emoji:'✨', chance:0.05, valueMulti:4,     desc:'Rare golden hue' },
+  { id:'rainbow',  name:'Rainbow', emoji:'🌈', chance:0.02, valueMulti:8,     desc:'Incredibly rare!' },
+  { id:'crystal',  name:'Crystal', emoji:'💎', chance:0.03, valueMulti:6,     desc:'Crystalline form' },
+  { id:'shadow',   name:'Shadow',  emoji:'🌑', chance:0.04, valueMulti:3,     desc:'Dark variant' },
+];
+
+const WEATHER_TYPES = [
+  { id:'sunny',  name:'Sunny',  emoji:'☀️', growBoost:1,   waterDecay:1.2, rainAuto:false },
+  { id:'cloudy', name:'Cloudy', emoji:'⛅', growBoost:0.9, waterDecay:0.8, rainAuto:false },
+  { id:'rainy',  name:'Rainy',  emoji:'🌧️', growBoost:1.2, waterDecay:0,   rainAuto:true  },
+  { id:'stormy', name:'Stormy', emoji:'⛈️', growBoost:0.7, waterDecay:0,   rainAuto:true  },
+  { id:'sunny2', name:'Heatwave',emoji:'🔥',growBoost:1.5, waterDecay:2.5, rainAuto:false },
+];
+
+const TIPS = [
+  '💧 Water your plants for faster growth!',
+  '🧪 Fertilizer cuts grow time by 50%',
+  '🌧️ Rain auto-waters all your plots',
+  '✨ Mutations multiply crop value!',
+  '🌈 Rainbow crops are the rarest find',
+  '🏡 The Greenhouse speeds all crops 30%',
+  '🤖 Auto-Harvester grabs crops when ready',
+  '🐉 Dragonfruit takes long but pays huge',
+  '🌱 Plant fast-growers first to earn coins',
+  '💎 Gems unlock the rarest upgrades',
+];
+
+// ════════════════════════════════════════════
+//  GAME STATE
+// ════════════════════════════════════════════
+
+const MAX_PLOTS = 25;
+const DEFAULT_PLOTS = 9;
+
+let state = {
+  coins: 50, gems: 5, day: 1,
+  level: 1, xp: 0, xpNext: 100,
+  totalEarned: 0, totalHarvests: 0,
+  mutationsFound: 0,
+  weatherIndex: 0,
+  weatherTimer: 0,
+  WEATHER_DURATION: 60, // seconds
+  plots: [],
+  inventory: {}, // { cropId_mutation: { id, name, emoji, qty, value, mutation } }
+  seedInventory: {}, // { seedId: count }
+  upgrades: { wateringCan: false, autoHarvest: false, greenhouse: false, goldenCan: false },
+  items: { fertilizer: 0, pesticide: 0, rainmaker: 0 },
+  shopStock: {}, // seedId: count in shop
+  cropStats: {}, // seedId: times planted
+  lastTick: Date.now(),
+  selectedTool: 'plant',
+  selectedSeed: 'carrot',
+  dayTimer: 0,
+  DAY_DURATION: 120, // seconds per game day
+};
+
+// Init plots
+for (let i = 0; i < MAX_PLOTS; i++) {
+  state.plots.push({
+    id: i,
+    unlocked: i < DEFAULT_PLOTS,
+    plant: null, // { seedId, plantedAt, growTime, watered, fertilized, mutation, wateredGolden }
+  });
+}
+
+// Init seed inventory (starter seeds)
+state.seedInventory = { carrot: 5, tomato: 3 };
+
+// Init shop stock
+SEEDS.forEach(s => { state.shopStock[s.id] = s.rarity === 'legendary' ? 1 : (s.rarity === 'epic' ? 3 : 10); });
+
+// Load save
+function loadSave() {
+  try {
+    const saved = localStorage.getItem('growgarden_save');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      // Merge carefully
+      Object.assign(state, parsed);
+      // Ensure plots array length
+      while (state.plots.length < MAX_PLOTS) {
+        state.plots.push({ id: state.plots.length, unlocked: false, plant: null });
+      }
+    }
+  } catch(e) { console.log('No save'); }
+}
+
+function saveGame() {
+  try {
+    localStorage.setItem('growgarden_save', JSON.stringify(state));
+  } catch(e) {}
+}
+
+// ════════════════════════════════════════════
+//  TOOLS
+// ════════════════════════════════════════════
+function setTool(tool) {
+  state.selectedTool = tool;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tool-' + tool)?.classList.add('active');
+  const info = {
+    plant: 'Click empty plot to plant selected seed',
+    water: 'Click plot to water it (boosts growth)',
+    fertilize: 'Click plot to fertilize (50% faster, costs 1 fertilizer)',
+    harvest: 'Click ready crop to harvest it',
+    remove: 'Click plot to remove crop (no refund)',
+  };
+  document.getElementById('toolInfo').textContent = info[tool] || '';
+}
+
+// ════════════════════════════════════════════
+//  WEATHER
+// ════════════════════════════════════════════
+function getWeather() { return WEATHER_TYPES[state.weatherIndex % WEATHER_TYPES.length]; }
+
+function cycleWeather() {
+  state.weatherIndex = (state.weatherIndex + 1) % WEATHER_TYPES.length;
+  applyWeatherEffects();
+  updateWeatherUI();
+}
+
+function applyWeatherEffects() {
+  const w = getWeather();
+  const rain = document.getElementById('rainContainer');
+  rain.style.display = (w.rainAuto) ? 'block' : 'none';
+  if (w.rainAuto) {
+    // Auto-water all plots
+    state.plots.forEach(p => { if (p.plant) p.plant.watered = true; });
+    notify('🌧️ Rain waters all your crops!', 'default');
+  }
+}
+
+function updateWeatherUI() {
+  const w = getWeather();
+  const badge = document.getElementById('weatherBadge');
+  badge.textContent = w.emoji + ' ' + w.name;
+  document.getElementById('s-weather').textContent = w.emoji + ' ' + w.name;
+}
+
+// ════════════════════════════════════════════
+//  GROWTH TICK
+// ════════════════════════════════════════════
+let lastTickTime = Date.now();
+
+function gameTick() {
+  const now = Date.now();
+  const delta = (now - lastTickTime) / 1000; // seconds
+  lastTickTime = now;
+
+  const w = getWeather();
+
+  // Day timer
+  state.dayTimer += delta;
+  if (state.dayTimer >= state.DAY_DURATION) {
+    state.day++;
+    state.dayTimer = 0;
+    document.getElementById('dayNum').textContent = state.day;
+    document.getElementById('s-day').textContent = state.day;
+    // New day: random weather chance
+    if (Math.random() < 0.4) {
+      state.weatherIndex = Math.floor(Math.random() * WEATHER_TYPES.length);
+      applyWeatherEffects();
+      updateWeatherUI();
+      notify(`🌤️ New day! Weather changed to ${getWeather().name}`, 'default');
+    }
+    // Restock shop
+    SEEDS.forEach(s => {
+      if (s.rarity === 'legendary') state.shopStock[s.id] = 1;
+      else if (s.rarity === 'epic') state.shopStock[s.id] = Math.min(state.shopStock[s.id] + 2, 5);
+      else state.shopStock[s.id] = Math.min(state.shopStock[s.id] + 3, 15);
+    });
+  }
+
+  // Grow plants
+  let needsRender = false;
+  state.plots.forEach(plot => {
+    if (!plot.plant) return;
+    const plant = plot.plant;
+    const seed = SEED_MAP[plant.seedId];
+    if (!seed) return;
+
+    let growRate = delta * w.growBoost;
+    if (plant.watered) growRate *= 1.4;
+    if (plant.fertilized) growRate *= 1.5;
+    if (state.upgrades.greenhouse) growRate *= 1.3;
+
+    plant.elapsed = (plant.elapsed || 0) + growRate;
+
+    // Water decay
+    if (plant.watered && w.id !== 'rainy' && w.id !== 'stormy') {
+      plant.waterTimer = (plant.waterTimer || 0) + delta * w.waterDecay;
+      if (plant.waterTimer > 30) {
+        plant.watered = false;
+        plant.waterTimer = 0;
+      }
+    }
+
+    needsRender = true;
+  });
+
+  // Auto-harvest
+  if (state.upgrades.autoHarvest) {
+    state.plots.forEach(plot => {
+      if (!plot.plant) return;
+      const seed = SEED_MAP[plot.plant.seedId];
+      if (seed && plot.plant.elapsed >= seed.growTime) {
+        harvestPlot(plot.id, true);
+        needsRender = true;
+      }
+    });
+  }
+
+  if (needsRender) renderGarden();
+
+  // Auto-save every 15 seconds
+  state._saveTimer = (state._saveTimer || 0) + delta;
+  if (state._saveTimer > 15) { saveGame(); state._saveTimer = 0; }
+}
+
+// ════════════════════════════════════════════
+//  PLOT ACTIONS
+// ════════════════════════════════════════════
+function clickPlot(id) {
+  const plot = state.plots[id];
+  if (!plot.unlocked) {
+    notify('🔒 Buy this plot in the Shop!', 'error');
+    return;
+  }
+
+  const tool = state.selectedTool;
+
+  if (tool === 'plant') {
+    if (plot.plant) { notify('Already planted here!', 'error'); return; }
+    const seed = SEED_MAP[state.selectedSeed];
+    if (!seed) { notify('Select a seed first!', 'error'); return; }
+    const qty = state.seedInventory[seed.id] || 0;
+    if (qty <= 0) { notify(`No ${seed.name} seeds! Buy more in Shop.`, 'error'); return; }
+
+    // Plant it
+    state.seedInventory[seed.id] = qty - 1;
+    plot.plant = {
+      seedId: seed.id,
+      elapsed: 0,
+      watered: false,
+      fertilized: false,
+      waterTimer: 0,
+      mutation: rollMutation(),
+    };
+    state.cropStats[seed.id] = (state.cropStats[seed.id] || 0) + 1;
+    renderGarden();
+    renderSeedPicker();
+    notify(`🌱 Planted ${seed.emoji} ${seed.name}!`, 'default');
+  }
+  else if (tool === 'water') {
+    if (!plot.plant) { notify('Nothing to water here!', 'error'); return; }
+    if (plot.plant.watered) { notify('Already watered!', 'error'); return; }
+
+    if (state.upgrades.wateringCan) {
+      // Water 3 adjacent
+      const adjacent = [id, id-1, id+1, id-5, id+5].filter(i => i >= 0 && i < state.plots.length);
+      adjacent.forEach(i => {
+        if (state.plots[i]?.plant && !state.plots[i].plant.watered) {
+          state.plots[i].plant.watered = true;
+          state.plots[i].plant.waterTimer = 0;
+          if (state.upgrades.goldenCan) state.plots[i].plant.wateredGolden = true;
+        }
+      });
+      notify('🪣 Watering Can waters nearby plots!', 'default');
+    } else {
+      plot.plant.watered = true;
+      plot.plant.waterTimer = 0;
+      if (state.upgrades.goldenCan) plot.plant.wateredGolden = true;
+      notify('💧 Watered!', 'default');
+    }
+    renderGarden();
+  }
+  else if (tool === 'fertilize') {
+    if (!plot.plant) { notify('Nothing to fertilize!', 'error'); return; }
+    if (plot.plant.fertilized) { notify('Already fertilized!', 'error'); return; }
+    if (state.items.fertilizer <= 0) { notify('No fertilizer! Buy in Shop.', 'error'); return; }
+    state.items.fertilizer--;
+    plot.plant.fertilized = true;
+    // Trigger visual
+    const el = document.querySelector(`[data-plot="${id}"]`);
+    if (el) { el.classList.add('boosted'); setTimeout(() => el.classList.remove('boosted'), 600); }
+    renderGarden();
+    notify('🧪 Fertilized! Growth speed +50%', 'default');
+  }
+  else if (tool === 'harvest') {
+    if (!plot.plant) { notify('Nothing to harvest here!', 'error'); return; }
+    const seed = SEED_MAP[plot.plant.seedId];
+    const progress = Math.min(1, plot.plant.elapsed / seed.growTime);
+    if (progress < 1) {
+      notify(`Not ready yet! ${Math.floor(progress*100)}% grown.`, 'error');
+      return;
+    }
+    harvestPlot(id, false);
+  }
+  else if (tool === 'remove') {
+    if (!plot.plant) { notify('Nothing to remove!', 'error'); return; }
+    openModal('🗑️ Remove Plant?', 'Remove this plant? You will NOT get seeds back.', () => {
+      plot.plant = null;
+      renderGarden();
+      notify('🗑️ Plant removed.', 'default');
+    });
+  }
+}
+
+function rollMutation() {
+  for (const mut of MUTATIONS) {
+    if (Math.random() < mut.chance) return mut.id;
+  }
+  return null;
+}
+
+function harvestPlot(id, auto) {
+  const plot = state.plots[id];
+  if (!plot || !plot.plant) return;
+  const seed = SEED_MAP[plot.plant.seedId];
+  const progress = Math.min(1, plot.plant.elapsed / seed.growTime);
+  if (progress < 1) return;
+
+  const mutId = plot.plant.mutation;
+  const mut = mutId ? MUTATIONS.find(m => m.id === mutId) : null;
+
+  let value = seed.sellVal;
+  if (mut) value = Math.round(value * mut.valueMulti);
+  if (plot.plant.wateredGolden) value = Math.round(value * 1.25);
+
+  // Add to inventory
+  const key = seed.id + (mutId ? '_' + mutId : '');
+  if (!state.inventory[key]) {
+    state.inventory[key] = {
+      id: key, seedId: seed.id, name: seed.name + (mut ? ' ('+mut.name+')' : ''),
+      emoji: seed.emoji, qty: 0, value: value, mutation: mutId,
+    };
+  }
+  state.inventory[key].qty++;
+  state.inventory[key].value = value; // refresh value
+
+  // XP & stats
+  const xpGain = seed.xp * (mut ? 2 : 1);
+  gainXP(xpGain);
+  state.totalHarvests++;
+  if (mut && !auto) state.mutationsFound++;
+
+  plot.plant = null;
+
+  if (!auto) {
+    const el = document.querySelector(`[data-plot="${id}"]`);
+    if (el) spawnHarvestPop(el, `+${value}🪙`);
+    if (mut) {
+      notify(`${mut.emoji} ${mut.name} MUTATION! x${mut.valueMulti} value! Worth ${value}🪙`, 'special');
+    } else {
+      notify(`${seed.emoji} Harvested! Worth ${value}🪙 (sell in Barn)`, 'coin');
+    }
+  }
+
+  renderGarden();
+  renderBarn();
+  updateStatsPanel();
+}
+
+function gainXP(amount) {
+  state.xp += amount;
+  while (state.xp >= state.xpNext) {
+    state.xp -= state.xpNext;
+    state.level++;
+    state.xpNext = Math.floor(100 * Math.pow(1.35, state.level - 1));
+    notify(`🎉 Level Up! You're now Level ${state.level}!`, 'special');
+    // Reward gems every 5 levels
+    if (state.level % 5 === 0) {
+      state.gems += 2;
+      notify(`💎 +2 Gems for reaching Level ${state.level}!`, 'special');
+      updateCurrencyUI();
+    }
+  }
+  updateXPBar();
+  document.getElementById('s-level').textContent = state.level;
+}
+
+// ════════════════════════════════════════════
+//  SHOP
+// ════════════════════════════════════════════
+function buildShop() {
+  const grid = document.getElementById('shopGrid');
+  grid.innerHTML = '';
+
+  // Seeds section
+  const seedTitle = document.createElement('div');
+  seedTitle.className = 'shop-section-title';
+  seedTitle.style.gridColumn = '1/-1';
+  seedTitle.innerHTML = '🌱 Seeds';
+  grid.appendChild(seedTitle);
+
+  SEEDS.forEach(seed => {
+    const stock = state.shopStock[seed.id] || 0;
+    const div = document.createElement('div');
+    div.className = 'shop-item';
+    div.onclick = () => buySeed(seed.id);
+
+    const rarityColors = { common:'#9e9e9e', uncommon:'#4CAF50', rare:'#2196F3', epic:'#9C27B0', legendary:'#FF8F00' };
+    const priceHTML = seed.gemCost
+      ? `<div class="item-price gem-price">💎 ${seed.gemCost}</div>`
+      : `<div class="item-price">🪙 ${seed.buyCost}</div>`;
+
+    div.innerHTML = `
+      <span class="item-emoji">${seed.emoji}</span>
+      <div class="item-name">${seed.name}</div>
+      <div class="item-desc">${seed.desc}</div>
+      ${priceHTML}
+      <div style="width:8px;height:8px;border-radius:50%;background:${rarityColors[seed.rarity]}" title="${seed.rarity}"></div>
+      <div style="font-size:0.58rem;color:#aaa">Stock: ${stock}</div>
+    `;
+    if (stock === 0) {
+      div.style.opacity = '0.5';
+      div.style.cursor = 'not-allowed';
+      const badge = document.createElement('div');
+      badge.className = 'shop-badge';
+      badge.textContent = 'SOLD OUT';
+      div.appendChild(badge);
+    }
+    grid.appendChild(div);
+  });
+
+  // Items section
+  const itemTitle = document.createElement('div');
+  itemTitle.className = 'shop-section-title';
+  itemTitle.style.gridColumn = '1/-1';
+  itemTitle.innerHTML = '🏪 Upgrades & Items';
+  grid.appendChild(itemTitle);
+
+  SHOP_ITEMS.forEach(item => {
+    const owned = state.upgrades[item.key] || false;
+    const div = document.createElement('div');
+    div.className = 'shop-item';
+    div.onclick = () => buyItem(item.id);
+
+    const isOwned = item.type === 'upgrade' && owned;
+    const priceHTML = item.gemCost
+      ? `<div class="item-price gem-price">💎 ${item.gemCost}</div>`
+      : `<div class="item-price">🪙 ${item.cost}</div>`;
+
+    div.innerHTML = `
+      <span class="item-emoji">${item.emoji}</span>
+      <div class="item-name">${item.name}</div>
+      <div class="item-desc">${item.desc}</div>
+      ${isOwned ? '<div style="color:#4CAF50;font-weight:800;font-size:0.8rem">✅ Owned</div>' : priceHTML}
+    `;
+    if (isOwned) {
+      div.style.opacity = '0.6';
+      div.style.cursor = 'default';
+    }
+    grid.appendChild(div);
+  });
+}
+
+function buySeed(seedId) {
+  const seed = SEED_MAP[seedId];
+  const stock = state.shopStock[seedId] || 0;
+  if (stock <= 0) { notify('Out of stock!', 'error'); return; }
+
+  if (seed.gemCost) {
+    if (state.gems < seed.gemCost) { notify('Not enough gems!', 'error'); return; }
+    state.gems -= seed.gemCost;
+  } else {
+    if (state.coins < seed.buyCost) { notify('Not enough coins!', 'error'); return; }
+    state.coins -= seed.buyCost;
+  }
+
+  state.seedInventory[seedId] = (state.seedInventory[seedId] || 0) + 1;
+  state.shopStock[seedId]--;
+  updateCurrencyUI();
+  renderSeedPicker();
+  buildShop();
+  notify(`${seed.emoji} Bought ${seed.name} seed!`, 'default');
+}
+
+function buyItem(itemId) {
+  const item = SHOP_ITEMS.find(i => i.id === itemId);
+  if (!item) return;
+
+  if (item.type === 'upgrade' && state.upgrades[item.key]) {
+    notify('Already owned!', 'error'); return;
+  }
+
+  const cost = item.gemCost || item.cost;
+  const currency = item.gemCost ? 'gems' : 'coins';
+  if (state[currency] < cost) { notify(`Not enough ${currency}!`, 'error'); return; }
+  state[currency] -= cost;
+
+  if (item.type === 'upgrade') {
+    state.upgrades[item.key] = true;
+    notify(`${item.emoji} ${item.name} unlocked!`, 'special');
+  } else if (item.type === 'item') {
+    state.items[item.key] = (state.items[item.key] || 0) + item.count;
+    notify(`${item.emoji} Got ${item.count}x ${item.name}!`, 'default');
+    if (item.key === 'rainmaker') {
+      // Use immediately
+      state.plots.forEach(p => { if (p.plant) p.plant.watered = true; });
+      state.items.rainmaker = Math.max(0, state.items.rainmaker - 1);
+      notify('🌧️ Rain Machine activated! All plots watered!', 'special');
+      renderGarden();
+    }
+  } else if (item.type === 'plot') {
+    let unlocked = 0;
+    for (let i = 0; i < state.plots.length && unlocked < item.count; i++) {
+      if (!state.plots[i].unlocked) {
+        state.plots[i].unlocked = true;
+        unlocked++;
+      }
+    }
+    if (unlocked === 0) { notify('All plots already unlocked!', 'error'); state[currency] += cost; updateCurrencyUI(); return; }
+    notify(`🟫 Unlocked ${unlocked} new plot(s)!`, 'default');
+    renderGarden();
+    document.getElementById('s-plots').textContent = state.plots.filter(p=>p.unlocked).length;
+  }
+
+  updateCurrencyUI();
+  buildShop();
+}
+
+// ════════════════════════════════════════════
+//  BARN (Inventory + Sell)
+// ════════════════════════════════════════════
+function renderBarn() {
+  const grid = document.getElementById('barnGrid');
+  const items = Object.values(state.inventory).filter(i => i.qty > 0);
+
+  if (items.length === 0) {
+    grid.innerHTML = '<div class="empty-barn">🌾 No crops yet!<br>Harvest some plants to fill your barn.</div>';
+    return;
+  }
+
+  grid.innerHTML = '';
+  items.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'barn-item';
+    div.innerHTML = `
+      <span class="item-emoji">${item.emoji}</span>
+      <div class="item-name">${item.name}</div>
+      <div class="item-qty">x${item.qty}</div>
+      <div class="item-val">~${item.value * item.qty}🪙</div>
+      <button class="sell-btn" onclick="sellOne('${item.id}')">Sell 1</button>
+      <button class="sell-btn" style="background:linear-gradient(135deg,#FFB300,#F57C00)" onclick="sellAllOfType('${item.id}')">Sell All</button>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+function sellOne(key) {
+  const item = state.inventory[key];
+  if (!item || item.qty <= 0) return;
+  item.qty--;
+  state.coins += item.value;
+  state.totalEarned += item.value;
+  if (item.qty === 0) delete state.inventory[key];
+  updateCurrencyUI();
+  renderBarn();
+  notify(`💰 Sold for ${item.value}🪙!`, 'coin');
+  updateStatsPanel();
+}
+
+function sellAllOfType(key) {
+  const item = state.inventory[key];
+  if (!item || item.qty <= 0) return;
+  const total = item.value * item.qty;
+  state.coins += total;
+  state.totalEarned += total;
+  delete state.inventory[key];
+  updateCurrencyUI();
+  renderBarn();
+  notify(`💰 Sold all for ${total}🪙!`, 'coin');
+  updateStatsPanel();
+}
+
+function sellAll() {
+  let total = 0;
+  Object.values(state.inventory).forEach(item => {
+    total += item.value * item.qty;
+  });
+  if (total === 0) { notify('Nothing to sell!', 'error'); return; }
+  state.coins += total;
+  state.totalEarned += total;
+  state.inventory = {};
+  updateCurrencyUI();
+  renderBarn();
+  notify(`💰 Sold everything for ${total}🪙!`, 'coin');
+  updateStatsPanel();
+}
+
+// ════════════════════════════════════════════
+//  RENDER GARDEN
+// ════════════════════════════════════════════
+function renderGarden() {
+  const grid = document.getElementById('gardenGrid');
+  // Update existing plots or create new ones
+  state.plots.forEach((plot, i) => {
+    let el = grid.querySelector(`[data-plot="${i}"]`);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'plot';
+      el.dataset.plot = i;
+      el.onclick = () => clickPlot(i);
+      grid.appendChild(el);
+    }
+
+    // Reset classes
+    el.className = 'plot';
+    el.innerHTML = '';
+
+    if (!plot.unlocked) {
+      el.classList.add('locked');
+      el.innerHTML = '<span class="plot-lock-icon">🔒</span>';
+      return;
+    }
+
+    if (!plot.plant) {
+      el.classList.add('empty');
+      el.innerHTML = '<span class="plot-emoji" style="font-size:1rem;opacity:0.3">+</span>';
+      return;
+    }
+
+    const seed = SEED_MAP[plot.plant.seedId];
+    const elapsed = plot.plant.elapsed || 0;
+    const progress = Math.min(1, elapsed / seed.growTime);
+    const ready = progress >= 1;
+    const mutId = plot.plant.mutation;
+    const mut = mutId ? MUTATIONS.find(m => m.id === mutId) : null;
+
+    if (plot.plant.watered) el.classList.add('watered');
+
+    // Emoji stages
+    let emoji = seed.emoji;
+    let stageLabel = '';
+    if (progress < 0.25) { emoji = '🌱'; stageLabel = 'Seedling'; }
+    else if (progress < 0.5) { emoji = '🌿'; stageLabel = 'Growing'; }
+    else if (progress < 0.85) { stageLabel = 'Maturing'; }
+    else if (ready) { stageLabel = '✅ READY'; }
+    else { stageLabel = 'Almost!'; }
+
+    el.innerHTML = `
+      ${plot.plant.watered ? '<span class="water-drop">💧</span>' : ''}
+      ${mut ? `<span class="mutation-badge">${mut.emoji}</span>` : ''}
+      ${ready ? '<span class="plot-badge">READY</span>' : ''}
+      <span class="plot-emoji">${ready ? seed.emoji : emoji}</span>
+      <span class="plot-label">${seed.name}<br>${stageLabel}</span>
+      <div class="plot-progress">
+        <div class="plot-progress-fill" style="width:${Math.floor(progress*100)}%"></div>
+      </div>
+    `;
+  });
+
+  // Active plants count
+  const activePlants = state.plots.filter(p => p.plant).length;
+  document.getElementById('s-plants').textContent = activePlants;
+}
+
+// ════════════════════════════════════════════
+//  SEED PICKER
+// ════════════════════════════════════════════
+function renderSeedPicker() {
+  const picker = document.getElementById('seedPicker');
+  picker.innerHTML = '';
+
+  const rarityColors = { common:'#9e9e9e', uncommon:'#4CAF50', rare:'#2196F3', epic:'#9C27B0', legendary:'#FF8F00' };
+
+  // Only show seeds player owns
+  const ownedSeeds = SEEDS.filter(s => (state.seedInventory[s.id] || 0) > 0);
+  if (ownedSeeds.length === 0) {
+    picker.innerHTML = '<div style="color:#aaa;font-size:0.8rem;padding:10px">No seeds! Buy some in the Shop 🏪</div>';
+    return;
+  }
+
+  ownedSeeds.forEach(seed => {
+    const qty = state.seedInventory[seed.id] || 0;
+    const div = document.createElement('div');
+    div.className = 'seed-card' + (state.selectedSeed === seed.id ? ' selected' : '') + (qty <= 0 ? ' no-stock' : '');
+    div.onclick = () => {
+      if (qty <= 0) return;
+      state.selectedSeed = seed.id;
+      setTool('plant');
+      renderSeedPicker();
+    };
+    div.innerHTML = `
+      <div class="seed-stock">x${qty}</div>
+      <div class="seed-emoji">${seed.emoji}</div>
+      <div class="seed-name">${seed.name}</div>
+      <div class="rarity-dot" style="background:${rarityColors[seed.rarity]}"></div>
+    `;
+    picker.appendChild(div);
+  });
+}
+
+// ════════════════════════════════════════════
+//  STATS PANEL
+// ════════════════════════════════════════════
+function updateStatsPanel() {
+  document.getElementById('s-level').textContent = state.level;
+  document.getElementById('s-day').textContent = state.day;
+  document.getElementById('s-harvests').textContent = state.totalHarvests;
+  document.getElementById('s-earned').textContent = state.totalEarned + ' 🪙';
+  document.getElementById('s-mutations').textContent = state.mutationsFound;
+  document.getElementById('s-plots').textContent = state.plots.filter(p=>p.unlocked).length;
+  document.getElementById('s-plants').textContent = state.plots.filter(p=>p.plant).length;
+  document.getElementById('s-weather').textContent = getWeather().emoji + ' ' + getWeather().name;
+
+  // Crop stats
+  const cs = document.getElementById('cropStats');
+  cs.innerHTML = '';
+  Object.entries(state.cropStats).forEach(([id, count]) => {
+    const seed = SEED_MAP[id];
+    if (!seed) return;
+    const row = document.createElement('div');
+    row.className = 'stat-row';
+    row.innerHTML = `<span>${seed.emoji} ${seed.name}</span><b>${count}</b>`;
+    cs.appendChild(row);
+  });
+  if (Object.keys(state.cropStats).length === 0) cs.innerHTML = '<div style="color:#aaa;font-size:0.8rem">No crops planted yet</div>';
+
+  // Tips
+  document.getElementById('tipsList').innerHTML = TIPS.map(t => `• ${t}<br>`).join('');
+}
+
+// ════════════════════════════════════════════
+//  UI HELPERS
+// ════════════════════════════════════════════
+function updateCurrencyUI() {
+  document.getElementById('coinDisplay').textContent = state.coins;
+  document.getElementById('gemDisplay').textContent = state.gems;
+}
+
+function updateXPBar() {
+  const pct = Math.min(100, (state.xp / state.xpNext) * 100);
+  document.getElementById('xpFill').style.width = pct + '%';
+  document.getElementById('levelDisplay').textContent = 'Lv.' + state.level;
+}
+
+function notify(msg, type) {
+  const container = document.getElementById('notifContainer');
+  const div = document.createElement('div');
+  div.className = 'notif ' + (type || 'default');
+  div.textContent = msg;
+  container.appendChild(div);
+  setTimeout(() => div.remove(), 3100);
+}
+
+function spawnHarvestPop(el, text) {
+  const rect = el.getBoundingClientRect();
+  const pop = document.createElement('div');
+  pop.className = 'harvest-pop';
+  pop.textContent = text;
+  pop.style.left = (rect.left + rect.width/2 - 30) + 'px';
+  pop.style.top = (rect.top + window.scrollY) + 'px';
+  document.body.appendChild(pop);
+  setTimeout(() => pop.remove(), 1300);
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelectorAll('.tab').forEach(t => {
+    if (t.textContent.toLowerCase().includes(tab.substring(0,3))) t.classList.add('active');
+  });
+  if (tab === 'shop') buildShop();
+  if (tab === 'barn') renderBarn();
+  if (tab === 'stats') updateStatsPanel();
+}
+
+function openModal(title, body, onConfirm) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').textContent = body;
+  document.getElementById('modalConfirm').onclick = () => { onConfirm(); closeModal(); };
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
+
+// ════════════════════════════════════════════
+//  CLOUDS
+// ════════════════════════════════════════════
+function spawnClouds() {
+  const sky = document.getElementById('sky');
+  for (let i = 0; i < 6; i++) {
+    const cloud = document.createElement('div');
+    cloud.className = 'cloud';
+    const w = 80 + Math.random() * 120;
+    const h = w * 0.4;
+    cloud.style.cssText = `
+      width:${w}px; height:${h}px;
+      top:${10 + Math.random() * 120}px;
+      left:${Math.random() * 100}vw;
+      animation-duration:${30 + Math.random() * 50}s;
+      animation-delay:${-Math.random() * 60}s;
+    `;
+    cloud.style.before = `width:${w*0.7}px;height:${h*0.7}px;top:-${h*0.3}px;left:${w*0.1}px`;
+    sky.appendChild(cloud);
+  }
+}
+
+// ════════════════════════════════════════════
+//  RAIN DROPS
+// ════════════════════════════════════════════
+function spawnRaindrops() {
+  const container = document.getElementById('rainContainer');
+  for (let i = 0; i < 80; i++) {
+    const drop = document.createElement('div');
+    drop.className = 'raindrop';
+    drop.style.left = Math.random() * 100 + 'vw';
+    drop.style.height = (10 + Math.random() * 20) + 'px';
+    drop.style.animationDuration = (0.5 + Math.random() * 0.8) + 's';
+    drop.style.animationDelay = (-Math.random() * 2) + 's';
+    container.appendChild(drop);
+  }
+}
+
+// ════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════
+function init() {
+  loadSave();
+  spawnClouds();
+  spawnRaindrops();
+  renderGarden();
+  renderSeedPicker();
+  buildShop();
+  renderBarn();
+  updateCurrencyUI();
+  updateXPBar();
+  updateWeatherUI();
+  updateStatsPanel();
+  setTool('plant');
+  document.getElementById('dayNum').textContent = state.day;
+
+  // Main game loop
+  setInterval(gameTick, 200); // 5 ticks/sec
+
+  // Re-render garden more often for smooth progress bars
+  setInterval(() => { renderGarden(); }, 1000);
+
+  notify('🌱 Welcome to Grow a Garden! Plant seeds to get started.', 'default');
+}
+
+window.addEventListener('beforeunload', saveGame);
+init();
+</script>
+</body>
+</html>
